@@ -29,6 +29,9 @@ article p.blur .word{opacity:1;transform:none}
 @property --g2{syntax:'<color>';inherits:false;initial-value:#141a2e}
 section{position:relative;height:100dvh;touch-action:pan-y}
 .stage,.grad,.dust,.flowers{position:absolute;inset:0}
-.grad{background:radial-gradient(120% 70% at 50% 40%,var(--g1),var(--g2) 78%);transition:--g1 1.2s,--g2 1.2s}
 .dust{transition:opacity .8s}
 .flowers{display:flex;align-items:center;justify-content:center;overflow:hidden;mix-blend-mode:screen;transition:opacity .8s;pointer-events:none}
+.grad{transition:opacity .9s}
+.dots{position:absolute;left:0;right:0;bottom:calc(16px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:6px;pointer-events:none}
+.dots i{width:6px;height:6px;border-radius:6px;background:rgba(255,255,255,.35);transition:width .3s,background .3s}
+.dots i.on{width:18px;background:#F0C27B}

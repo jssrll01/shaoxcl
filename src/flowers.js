@@ -391,10 +391,8 @@ export function startFlowers(view) {
 
     ctx.save();
     ctx.globalCompositeOperation = "lighter";
-    ctx.filter = `blur(${Math.max(4, Math.round(W * 0.01))}px)`;
     ctx.globalAlpha = 0.22;
     ctx.drawImage(bloomCanvas, 0, 0, W, H);
-    ctx.filter = `blur(${Math.max(12, Math.round(W * 0.028))}px)`;
     ctx.globalAlpha = 0.14;
     ctx.drawImage(bloomCanvas, 0, 0, W, H);
     ctx.restore();

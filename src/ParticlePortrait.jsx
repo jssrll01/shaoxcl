@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
-const N = 260000 // lower to 180000 if your phone lags
+const N = 180000
 
 export function makeShot(source, sw, sh, { glow = false, fillW = 0.96, fillH = 0.88 } = {}) {
   const gw = Math.floor(Math.sqrt(N * sw / sh))
@@ -52,11 +52,11 @@ uniform float uT, uSize, uTime, uCell;
 varying vec4 vColor;
 void main() {
   float e = smoothstep(0.0, 1.0, clamp(uT * 1.5 - seed.x * 0.5, 0.0, 1.0));
-  vec2 p = mix(aFrom * sFrom, aTo * sTo, e);
+  vec2 p = mix(aFrom * sFrom, aTo * sTo, e); p += (seed.zy - 0.5) * uCell * (1.2 + step(0.985, fract(seed.x * 7.3)) * 22.0);
   p += (seed.yz - 0.5) * sin(e * 3.14159) * 1.6;
   p += vec2(sin(uTime + seed.x * 40.0), cos(uTime * 0.8 + seed.y * 40.0)) * uCell * 0.06;
-  vColor = mix(cFrom, cTo, e);
-  gl_PointSize = uSize;
+  vColor = mix(cFrom, cTo, e); vColor.rgb *= 0.78 + seed.z * 0.44;
+  gl_PointSize = uSize * (0.55 + seed.y * 0.9);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }`
 
@@ -111,7 +111,7 @@ export default function ParticlePortrait({ shot, active }) {
     u.uT.value = t.current
     u.uTime.value = clock.elapsedTime
     u.uCell.value = cell
-    u.uSize.value = Math.max(1.5, (cell / H) * size.height * viewport.dpr * 1.6)
+    u.uSize.value = Math.max(1.5, (cell / H) * size.height * viewport.dpr * 1.45)
   })
 
   return <points geometry={geometry} material={material} frustumCulled={false} />
