@@ -91,7 +91,7 @@ void main() {
   gl_FragColor = vec4(vColor.rgb, a);
 }`
 
-export default function ParticlePortrait({ shot, active, finger }) {
+export default function ParticlePortrait({ shot, active, finger, caption }) {
   const t = useRef(0), last = useRef(null), form = useRef(0)
   const { geometry, material, under } = useMemo(() => {
     const g = new THREE.BufferGeometry()
@@ -139,8 +139,13 @@ export default function ParticlePortrait({ shot, active, finger }) {
     u.sTo.value.set(shot.gw * cell, shot.gh * cell)
     if (active) t.current = Math.min(1, t.current + Math.min(delta, 0.05) / 1.5)
     u.uT.value = t.current
-    form.current = THREE.MathUtils.clamp(form.current + (active ? 1 : -1) * Math.min(delta, 0.05) / 1.4, 0, 1)
+    form.current = THREE.MathUtils.clamp(form.current + (active ? 1 : -1) * Math.min(delta, 0.05) / 1.5, 0, 1)
     u.uForm.value = form.current
+    // the caption follows the dust, so both finish on the same frame
+    if (last.current === shot) {
+      const done = THREE.MathUtils.smoothstep(Math.min(t.current, form.current), 0, 1)
+      caption.current?.style.setProperty('--p', done.toFixed(4))
+    }
     const f = finger.current
     if (f.on) u.uFinger.value.set((f.x - 0.5) * W, (0.5 - f.y) * H)
     u.uPush.value += ((f.on ? 1 : 0) - u.uPush.value) * Math.min(1, delta * 7)

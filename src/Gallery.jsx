@@ -44,7 +44,7 @@ export default function Gallery({ shots, seen }) {
   const [live, setLive] = useState(false)
   const [running, setRunning] = useState(false)
   const canvas = useRef(), down = useRef(0)
-  const stage = useRef(), hold = useRef(), finger = useRef({ x: 0, y: 0, on: false })
+  const stage = useRef(), caption = useRef(), hold = useRef(), finger = useRef({ x: 0, y: 0, on: false })
   const total = shots.length + 1
   const atEnd = index === shots.length
 
@@ -133,13 +133,13 @@ export default function Gallery({ shots, seen }) {
         {shot && (
           <Canvas flat dpr={[1, 3]} gl={{ antialias: false }} frameloop={running && !live ? 'always' : 'never'}
             camera={{ fov: 40, position: [0, 0, 10] }}>
-            <ParticlePortrait shot={shot} active={seen} finger={finger} />
+            <ParticlePortrait shot={shot} active={seen} finger={finger} caption={caption} />
           </Canvas>
         )}
       </div>
       <div className="flowers" style={{ opacity: live ? 1 : 0 }}><canvas ref={canvas} /></div>
       <Fireflies count={10} />
-      {seen && <p key={index} className="caption">{CAPTIONS[index]}</p>}
+      <p key={index} ref={caption} className={live ? 'caption done' : 'caption'}>{CAPTIONS[index]}</p>
       <div className="dots" aria-label={`Slide ${index + 1} of ${total}`}>
         {Array.from({ length: total }, (_, i) => <i key={i} className={i === index ? 'on' : ''} />)}
       </div>

@@ -44,5 +44,5 @@ section{position:relative;height:100dvh;touch-action:pan-y}
 .fireflies i{position:absolute;width:var(--s);height:var(--s);border-radius:50%;background:#FFE08A;box-shadow:0 0 8px 3px rgba(255,190,60,.55);animation:drift var(--d) ease-in-out var(--w) infinite alternate,glow var(--g) ease-in-out var(--w) infinite alternate}
 @keyframes drift{to{transform:translate(var(--x),var(--y))}}
 @keyframes glow{from{opacity:.1}to{opacity:.95}}
-.caption{position:absolute;left:0;right:0;bottom:calc(42px + env(safe-area-inset-bottom));text-align:center;white-space:nowrap;overflow:hidden;font:italic 400 clamp(13px,3.8vw,19px)/1.6 Literata,Georgia,serif;color:#F3E2C1;text-shadow:0 1px 4px #000;pointer-events:none;animation:track 1.3s cubic-bezier(.215,.61,.355,1) 1.5s both}
-@keyframes track{0%{letter-spacing:-.5em;opacity:0}40%{opacity:.6}100%{letter-spacing:.01em;opacity:1}}
+.caption{position:absolute;left:0;right:0;bottom:calc(42px + env(safe-area-inset-bottom));text-align:center;white-space:nowrap;overflow:hidden;font:italic 400 clamp(13px,3.8vw,19px)/1.6 Literata,Georgia,serif;color:#F3E2C1;text-shadow:0 1px 4px #000;pointer-events:none;opacity:var(--p,0);letter-spacing:calc(.01em - (1 - var(--p,0)) * .5em)}
+.caption.done{--p:1!important}
