@@ -4,18 +4,17 @@ import ParticlePortrait, { loadShot } from './ParticlePortrait.jsx'
 import { startFlowers } from './flowers.js'
 import story from './story.txt?raw'
 
-const opts = { eager: true, query: '?url', import: 'default' }
-const photoFiles = import.meta.glob(['./assets/*.{jpg,jpeg,png,webp}', '!./assets/ask_bg.jpg'], opts)
+const photoFiles = import.meta.glob(['./assets/*.{jpg,jpeg,png,webp}', '!./assets/ask_bg.jpg'], { eager: true, query: '?url', import: 'default' })
 const photos = Object.keys(photoFiles).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((k) => photoFiles[k])
-const askBg = Object.values(import.meta.glob('./assets/ask_bg.jpg', opts))[0]
-const frameFiles = import.meta.glob('./assets/frames/*.jpg', opts)
+const askBg = Object.values(import.meta.glob('./assets/ask_bg.jpg', { eager: true, query: '?url', import: 'default' }))[0]
+const frameFiles = import.meta.glob('./assets/frames/*.jpg', { eager: true, query: '?url', import: 'default' })
 const frames = Object.keys(frameFiles).sort().map((k) => frameFiles[k])
 const paragraphs = story.trim().split(/\n\s*\n/)
 const bgStyle = askBg ? { backgroundImage: `url(${askBg})` } : undefined
 
 const loadImage = (src) => new Promise((done) => {
   const img = new Image()
-  img.onload = img.onerror = () => done(img)
+  img.onload = () => img.decode().catch(() => {}).then(() => done(img)); img.onerror = () => done(img)
   img.src = src
 })
 
@@ -42,11 +41,11 @@ function Loading({ onDone }) {
     Promise.all([
       Promise.all(frames.map((f) => track(loadImage(f)))),
       Promise.all(photos.map((p) => track(loadShot(p)))),
-      ...jobs,
+      ...jobs, new Promise((r) => setTimeout(r, 1500)),
     ]).then(([images, shots]) => onDone({ images, shots: shots.filter(Boolean) }))
   }, [])
   return (
-    <main className="ask" style={bgStyle}>
+    <main className="ask loading" style={bgStyle}>
       <Gift />
       <p className="kicker">Wrapping your gift… {percent}%</p>
       <div className="meter"><i style={{ width: `${percent}%` }} /></div>

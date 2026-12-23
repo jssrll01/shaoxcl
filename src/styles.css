@@ -25,3 +25,5 @@ section{position:relative;height:100dvh;touch-action:pan-y;background:#0C1929}
 .flowers{position:absolute;inset:0;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .meter{width:min(220px,60vw);height:3px;border-radius:3px;background:#27384A;overflow:hidden}
 .meter i{display:block;height:100%;background:#F0C27B;transition:width .2s}
+.loading .gift{animation:wiggle 1.2s ease-in-out infinite;transform-origin:50% 90%}
+@keyframes wiggle{0%,60%,100%{transform:none}70%{transform:rotate(-9deg) translateY(-6px)}80%{transform:rotate(8deg) translateY(-6px)}90%{transform:rotate(-4deg)}}
