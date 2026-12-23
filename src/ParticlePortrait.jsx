@@ -2,8 +2,8 @@ import { useMemo, useRef, useLayoutEffect } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
-const N = 8000          // lower to 5000 if your phone lags
-const REMOVE_BG = true  // removes PLAIN backgrounds; set false if it eats your subject
+const N = 12000          // lower to 5000 if your phone lags
+const REMOVE_BG = false  // removes PLAIN backgrounds; set false if it eats your subject
 const TOLERANCE = 60    // higher removes more
 
 function placeholder(i) {

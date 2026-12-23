@@ -108,7 +108,7 @@ function Story() {
 
   const swipe = (e) => {
     const dx = e.clientX - down.current
-    if (shots && Math.abs(dx) >= 40) setIndex((i) => (i + (dx < 0 ? 1 : -1) + shots.length) % shots.length)
+    if (shots && Math.abs(dx) >= 40) setIndex((i) => Math.min(shots.length - 1, Math.max(0, i + (dx < 0 ? 1 : -1))))
   }
 
   return (
