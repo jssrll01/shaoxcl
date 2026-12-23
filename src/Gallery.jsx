@@ -46,6 +46,8 @@ export default function Gallery({ shots, seen }) {
   const canvas = useRef(), down = useRef(0)
   const stage = useRef(), caption = useRef(), hold = useRef(), finger = useRef({ x: 0, y: 0, on: false })
   const total = shots.length + 1
+  const [swiped, setSwiped] = useState(false)
+  useEffect(() => { if (index) setSwiped(true) }, [index])
   const atEnd = index === shots.length
 
   // keep drawing for a moment after leaving, so the picture can fall apart into dust
@@ -140,6 +142,7 @@ export default function Gallery({ shots, seen }) {
       <div className="flowers" style={{ opacity: live ? 1 : 0 }}><canvas ref={canvas} /></div>
       <Fireflies count={10} />
       <p key={index} ref={caption} className={live ? 'caption done' : 'caption'}>{CAPTIONS[index]}</p>
+      {seen && <p className={swiped ? 'hint gone' : 'hint'}>Swipe for more · Hold and drag to play</p>}
       <div className="dots" aria-label={`Slide ${index + 1} of ${total}`}>
         {Array.from({ length: total }, (_, i) => <i key={i} className={i === index ? 'on' : ''} />)}
       </div>
