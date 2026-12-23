@@ -22,7 +22,7 @@ const Gift = () => (
   </svg>
 )
 
-function Ask({ onYes }) {
+function Ask({ onYes, leaving }) {
   const [spot, setSpot] = useState(null)
   const yes = useRef()
   const run = (e) => {
@@ -36,7 +36,7 @@ function Ask({ onYes }) {
     setSpot({ position: 'fixed', left, top })
   }
   return (
-    <main className="ask" style={askBg ? { backgroundImage: `url(${askBg})` } : undefined}>
+    <main className={leaving ? 'ask leaving' : 'ask'} style={askBg ? { backgroundImage: `url(${askBg})` } : undefined}>
       <Gift />
       <p className="kicker">A special question for you</p>
       <h1>Do you want to open my gift?</h1>
@@ -73,7 +73,7 @@ function Story({ images, shots }) {
 
   useEffect(() => {
     reveal()
-    const io = new IntersectionObserver(([e]) => setSeen(e.intersectionRatio > 0.5), { threshold: [0, 0.5, 0.6] })
+    const io = new IntersectionObserver(([e]) => setSeen(e.intersectionRatio >= 0.75), { threshold: [0, 0.75] })
     io.observe(gallery.current)
     let raf, drawn = ''
     const tick = () => {
@@ -120,6 +120,12 @@ function Story({ images, shots }) {
 export default function App() {
   const [assets, setAssets] = useState(null)
   const [yes, setYes] = useState(false)
+  const [leaving, setLeaving] = useState(false)
+  const open = () => {
+    if (leaving) return
+    setLeaving(true)
+    setTimeout(() => setYes(true), 700)
+  }
   if (!assets) return <Loading onDone={setAssets} frames={frames} photos={photos} askBg={askBg} gift={<Gift />} />
-  return yes ? <Story {...assets} /> : <Ask onYes={() => setYes(true)} />
+  return yes ? <Story {...assets} /> : <Ask onYes={open} leaving={leaving} />
 }

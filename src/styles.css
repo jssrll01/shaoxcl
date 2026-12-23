@@ -1,5 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;500&family=Literata:opsz,wght@7..72,300;7..72,400&display=swap');
-*{margin:0;padding:0;box-sizing:border-box}
+*{margin:0;padding:0;box-sizing:border-box;touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+img,canvas{-webkit-user-drag:none}
 body{background:#0C1929;color:#F4EFE6;font-family:Literata,Georgia,serif;overflow:hidden}
 .ask{height:100dvh;background:#0C1929 center/cover;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px}
 .gift{width:84px;margin-bottom:22px;filter:drop-shadow(0 0 16px rgba(240,194,123,.45))}
@@ -9,7 +10,10 @@ body{background:#0C1929;color:#F4EFE6;font-family:Literata,Georgia,serif;overflo
 .ask button{width:132px;height:54px;border-radius:99px;border:1px solid #56687A;background:#27384A;color:#F4EFE6;font:500 20px 'Playfair Display',Georgia,serif;transition:left .25s,top .25s}
 .ask .yes{background:#B72238;border:2px solid #C9A15C;box-shadow:0 0 24px rgba(183,34,56,.55)}
 .ask button:focus-visible{outline:2px solid #F0C27B;outline-offset:3px}
-.wrap{position:relative;height:100dvh;overflow:hidden}
+.wrap{position:relative;height:100dvh;overflow:hidden;animation:enter 1.2s ease-out backwards}
+@keyframes enter{from{opacity:0;clip-path:circle(0% at 50% 65%)}to{opacity:1;clip-path:circle(150% at 50% 65%)}}
+.ask.leaving{animation:leave .7s ease-in forwards;pointer-events:none}
+@keyframes leave{to{opacity:0;transform:scale(1.12)}}
 .bg,.shade{position:absolute;inset:0;width:100%;height:100%}
 .shade{background:rgba(8,18,28,.22)}
 .page{position:absolute;inset:0;overflow:hidden auto;user-select:none}

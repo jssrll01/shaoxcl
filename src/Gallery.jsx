@@ -17,9 +17,17 @@ export default function Gallery({ shots, seen }) {
   const [index, setIndex] = useState(0)
   const [flower, setFlower] = useState(null)
   const [live, setLive] = useState(false)
+  const [running, setRunning] = useState(false)
   const canvas = useRef(), down = useRef(0)
   const total = shots.length + 1
   const atEnd = index === shots.length
+
+  // keep drawing for a moment after leaving, so the picture can fall apart into dust
+  useEffect(() => {
+    if (seen) { setRunning(true); return }
+    const rest = setTimeout(() => setRunning(false), 2000)
+    return () => clearTimeout(rest)
+  }, [seen])
 
   // prepare the flower dust early so the last swipe stays smooth
   useEffect(() => {
@@ -60,7 +68,7 @@ export default function Gallery({ shots, seen }) {
       })}
       <div className="dust" style={{ opacity: live ? 0 : 1 }}>
         {shot && (
-          <Canvas flat dpr={[1, 3]} gl={{ antialias: false }} frameloop={seen && !live ? 'always' : 'never'}
+          <Canvas flat dpr={[1, 3]} gl={{ antialias: false }} frameloop={running && !live ? 'always' : 'never'}
             camera={{ fov: 40, position: [0, 0, 10] }}>
             <ParticlePortrait shot={shot} active={seen} />
           </Canvas>
