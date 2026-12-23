@@ -11,6 +11,31 @@ const COLORS = {
   row_09: ['#99475f', '#2a1122'], row_11: ['#7c5a8e', '#20142e'], row_13: ['#4a6c78', '#121f28'],
   flowers: ['#3a1848', '#07040c'],
 }
+const CAPTIONS = [
+  'The smile that made me smile for real.',
+  'One "Hi," and I forgot what to do.',
+  'Small things felt special with you.',
+  'You made the long days feel lighter.',
+  "You cared, even when you didn't have to.",
+  'My favorite face in that place.',
+  'You had to go before I was ready.',
+  'With you, I never noticed the time.',
+  "I could've done it myself. You did it anyway.",
+  'You sang "Alone," and I didn\'t feel alone.',
+  'Next time, let me be the one caring for you.',
+  'Thank you, Shao.',
+]
+
+function Fireflies({ count }) {
+  const [flies] = useState(() => Array.from({ length: count }, () => {
+    const r = (a, b) => a + Math.random() * (b - a)
+    return { left: `${r(2, 96)}%`, top: `${r(4, 92)}%`, '--s': `${r(2, 4.5)}px`,
+      '--x': `${r(-60, 60)}px`, '--y': `${r(-90, 50)}px`,
+      '--d': `${r(6, 12)}s`, '--g': `${r(1.2, 3)}s`, '--w': `${-r(0, 12)}s` }
+  }))
+  return <div className="fireflies" aria-hidden="true">{flies.map((style, i) => <i key={i} style={style} />)}</div>
+}
+
 const nameOf = (shot) => shot.url.split('/').pop().split(/[-.]/)[0]
 
 export default function Gallery({ shots, seen }) {
@@ -19,6 +44,7 @@ export default function Gallery({ shots, seen }) {
   const [live, setLive] = useState(false)
   const [running, setRunning] = useState(false)
   const canvas = useRef(), down = useRef(0)
+  const stage = useRef(), hold = useRef(), finger = useRef({ x: 0, y: 0, on: false })
   const total = shots.length + 1
   const atEnd = index === shots.length
 
@@ -51,30 +77,69 @@ export default function Gallery({ shots, seen }) {
     return () => { clearTimeout(show); stop?.() }
   }, [atEnd, seen, flower])
 
-  const swipe = (e) => {
-    const dx = e.clientX - down.current
-    if (Math.abs(dx) >= 40) setIndex((i) => Math.max(0, Math.min(total - 1, i + (dx < 0 ? 1 : -1))))
+  // quick swipe changes the picture, hold then drag scatters the dots
+  const place = (e) => {
+    const box = stage.current.getBoundingClientRect()
+    finger.current.x = (e.clientX - box.left) / box.width
+    finger.current.y = (e.clientY - box.top) / box.height
   }
+  const start = (e) => {
+    if (!e.isPrimary) return
+    down.current = e.clientX
+    const from = { x: e.clientX, y: e.clientY }
+    place(e)
+    clearTimeout(hold.current?.timer)
+    hold.current = { from, timer: setTimeout(() => { finger.current.on = true }, 220) }
+  }
+  const move = (e) => {
+    if (!e.isPrimary || !hold.current) return
+    if (finger.current.on) return place(e)
+    const { from, timer } = hold.current
+    if (Math.hypot(e.clientX - from.x, e.clientY - from.y) > 10) clearTimeout(timer)
+  }
+  const end = (e) => {
+    if (!e.isPrimary) return
+    const held = finger.current.on
+    clearTimeout(hold.current?.timer)
+    hold.current = null
+    finger.current.on = false
+    const dx = e.clientX - down.current
+    if (e.type === 'pointerup' && !held && Math.abs(dx) >= 40) {
+      setIndex((i) => Math.max(0, Math.min(total - 1, i + (dx < 0 ? 1 : -1))))
+    }
+  }
+
+  // stop the page from scrolling while the dots are being dragged
+  useEffect(() => {
+    const el = stage.current
+    const stay = (e) => { if (finger.current.on) e.preventDefault() }
+    el.addEventListener('touchmove', stay, { passive: false })
+    return () => { el.removeEventListener('touchmove', stay); clearTimeout(hold.current?.timer) }
+  }, [])
 
   const shot = atEnd && flower ? flower : shots[Math.min(index, shots.length - 1)]
   const current = atEnd || !shot ? 'flowers' : nameOf(shot)
 
   return (
-    <div className="stage" onPointerDown={(e) => { down.current = e.clientX }} onPointerUp={swipe}>
+    <div className="stage" ref={stage} onPointerDown={start} onPointerMove={move}
+      onPointerUp={end} onPointerCancel={end}>
       {[...shots.map(nameOf), 'flowers'].map((name) => {
         const [center, edge] = COLORS[name] || COLORS[1]
         return <div key={name} className="grad" style={{ opacity: name === current ? 1 : 0,
           background: `radial-gradient(120% 70% at 50% 40%, ${center}, ${edge} 78%)` }} />
       })}
+      <Fireflies count={16} />
       <div className="dust" style={{ opacity: live ? 0 : 1 }}>
         {shot && (
           <Canvas flat dpr={[1, 3]} gl={{ antialias: false }} frameloop={running && !live ? 'always' : 'never'}
             camera={{ fov: 40, position: [0, 0, 10] }}>
-            <ParticlePortrait shot={shot} active={seen} />
+            <ParticlePortrait shot={shot} active={seen} finger={finger} />
           </Canvas>
         )}
       </div>
       <div className="flowers" style={{ opacity: live ? 1 : 0 }}><canvas ref={canvas} /></div>
+      <Fireflies count={10} />
+      {seen && <p key={index} className="caption">{CAPTIONS[index]}</p>}
       <div className="dots" aria-label={`Slide ${index + 1} of ${total}`}>
         {Array.from({ length: total }, (_, i) => <i key={i} className={i === index ? 'on' : ''} />)}
       </div>

@@ -62,7 +62,8 @@ attribute vec2 aFrom, aTo;
 attribute vec4 cFrom, cTo;
 attribute vec3 seed;
 uniform vec2 sFrom, sTo;
-uniform float uT, uSize, uTime, uCell, uScale, uShade, uForm;
+uniform float uT, uSize, uTime, uCell, uScale, uShade, uForm, uPush;
+uniform vec2 uFinger;
 varying vec4 vColor;
 void main() {
   float e = smoothstep(0.0, 1.0, clamp(uT * 1.5 - seed.x * 0.5, 0.0, 1.0));
@@ -74,6 +75,10 @@ void main() {
   float k = smoothstep(0.0, 1.0, clamp(uForm * 1.5 - seed.x * 0.5, 0.0, 1.0));
   p += (vec2(seed.z, fract(seed.x * 7.31)) - 0.5) * vec2(8.0, 11.0) * (1.0 - k);
   vColor.a *= mix(uShade < 1.0 ? 0.0 : 0.2, 1.0, k);
+  // dots move away from the finger
+  vec2 away = p - uFinger;
+  float near = 1.0 - smoothstep(0.0, 1.1, length(away));
+  p += normalize(away + (seed.xy - 0.5) * 0.3 + 0.0001) * near * uPush * (0.5 + seed.z * 0.7);
   gl_PointSize = uSize * uScale * (0.85 + seed.y * 0.3);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }`
@@ -86,7 +91,7 @@ void main() {
   gl_FragColor = vec4(vColor.rgb, a);
 }`
 
-export default function ParticlePortrait({ shot, active }) {
+export default function ParticlePortrait({ shot, active, finger }) {
   const t = useRef(0), last = useRef(null), form = useRef(0)
   const { geometry, material, under } = useMemo(() => {
     const g = new THREE.BufferGeometry()
@@ -101,7 +106,8 @@ export default function ParticlePortrait({ shot, active }) {
       vertexShader: vertex, fragmentShader: fragment, transparent: true, depthTest: false,
       uniforms: { sFrom: { value: new THREE.Vector2(5, 7) }, sTo: { value: new THREE.Vector2(5, 7) },
         uT: { value: 0 }, uSize: { value: 3 }, uTime: { value: 0 }, uCell: { value: 0.01 },
-        uScale: { value: 1 }, uShade: { value: 1 }, uForm: { value: 0 } },
+        uScale: { value: 1 }, uShade: { value: 1 }, uForm: { value: 0 },
+        uPush: { value: 0 }, uFinger: { value: new THREE.Vector2() } },
     })
     // bigger, slightly darker dots behind the main ones fill every gap
     const u = new THREE.ShaderMaterial({
@@ -135,6 +141,9 @@ export default function ParticlePortrait({ shot, active }) {
     u.uT.value = t.current
     form.current = THREE.MathUtils.clamp(form.current + (active ? 1 : -1) * Math.min(delta, 0.05) / 1.4, 0, 1)
     u.uForm.value = form.current
+    const f = finger.current
+    if (f.on) u.uFinger.value.set((f.x - 0.5) * W, (0.5 - f.y) * H)
+    u.uPush.value += ((f.on ? 1 : 0) - u.uPush.value) * Math.min(1, delta * 7)
     u.uTime.value = clock.elapsedTime
     u.uCell.value = cell
     u.uSize.value = Math.max(1.5, (cell / H) * size.height * viewport.dpr * 1.2)
