@@ -1,3 +1,4 @@
+import Loading from './Loading.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import ParticlePortrait, { loadShot } from './ParticlePortrait.jsx'
@@ -26,32 +27,6 @@ const Gift = () => (
     <path d="M50 33C36 10 18 18 30 29Q38 34 50 33C64 10 82 18 70 29Q62 34 50 33Z" fill="none" stroke="#E6C27A" strokeWidth="5" strokeLinejoin="round" />
   </svg>
 )
-
-function Loading({ onDone }) {
-  const [percent, setPercent] = useState(0)
-  useEffect(() => {
-    let done = 0
-    const total = frames.length + photos.length + 2
-    const track = (job) => job.catch(() => null).then((v) => { setPercent(Math.round(++done / total * 100)); return v })
-    const fonts = Promise.race([
-      Promise.all([document.fonts.load('400 20px "Playfair Display"'), document.fonts.load('400 18px Literata')]),
-      new Promise((r) => setTimeout(r, 5000)),
-    ])
-    const jobs = [track(fonts), track(askBg ? loadImage(askBg) : Promise.resolve())]
-    Promise.all([
-      Promise.all(frames.map((f) => track(loadImage(f)))),
-      Promise.all(photos.map((p) => track(loadShot(p)))),
-      ...jobs, new Promise((r) => setTimeout(r, 1500)),
-    ]).then(([images, shots]) => onDone({ images, shots: shots.filter(Boolean) }))
-  }, [])
-  return (
-    <main className="ask loading" style={bgStyle}>
-      <Gift />
-      <p className="kicker">Wrapping your gift… {percent}%</p>
-      <div className="meter"><i style={{ width: `${percent}%` }} /></div>
-    </main>
-  )
-}
 
 function Ask({ onYes }) {
   const [spot, setSpot] = useState(null)
@@ -122,7 +97,8 @@ function Story({ images, shots }) {
       if (!images.length) return
       const end = gallery.current.offsetTop - el.clientHeight * 0.4
       const k = Math.min(1, Math.max(0, el.scrollTop / end))
-      const img = images[Math.round(k * (images.length - 1))]
+      const at = Math.round(k * (images.length - 1))
+      const img = images[at].naturalWidth ? images[at] : images[at - at % 3]
       if (!img.naturalWidth) return
       const w = c.clientWidth, h = c.clientHeight
       const key = img.src + w + 'x' + h
@@ -171,6 +147,6 @@ function Story({ images, shots }) {
 export default function App() {
   const [assets, setAssets] = useState(null)
   const [yes, setYes] = useState(false)
-  if (!assets) return <Loading onDone={setAssets} />
+  if (!assets) return <Loading onDone={setAssets} frames={frames} photos={photos} askBg={askBg} gift={<Gift />} />
   return yes ? <Story {...assets} /> : <Ask onYes={() => setYes(true)} />
 }
