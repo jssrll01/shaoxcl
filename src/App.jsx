@@ -3,24 +3,15 @@ import { Canvas } from '@react-three/fiber'
 import ParticlePortrait, { loadShot } from './ParticlePortrait.jsx'
 import story from './story.txt?raw'
 
-const files = import.meta.glob('./assets/*.{jpg,jpeg,png,webp,mp4,webm,JPG,JPEG,PNG,MP4}',
+const files = import.meta.glob(['./assets/*.{jpg,jpeg,png,webp,mp4,webm,JPG,JPEG,PNG,MP4}',
+  '!./assets/ask_bg.jpg', '!./assets/background_scroll_triggered.mp4'],
   { eager: true, query: '?url', import: 'default' })
-const BG = './assets/background_scroll_triggered.mp4'
-const media = Object.keys(files).filter((n) => n !== BG)
-  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+const askBg = Object.values(import.meta.glob('./assets/ask_bg.jpg', { eager: true, query: '?url', import: 'default' }))[0]
+const frameFiles = import.meta.glob('./assets/frames/*.jpg', { eager: true, query: '?url', import: 'default' })
+const frames = Object.keys(frameFiles).sort().map((k) => frameFiles[k])
+const media = Object.keys(files).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 const silent = { current: null }
-const NIGHT = [16, 38, 52], WINE = [58, 24, 34]
 const paragraphs = story.trim().split(/\n\s*\n/)
-
-function Lights() {
-  return (
-    <svg className="lights" viewBox="0 0 360 70" aria-hidden="true">
-      <path d="M-5 8 Q90 62 180 22 T365 14" fill="none" stroke="#6F8791" />
-      {[[30,25],[70,37],[115,37],[215,13],[255,11],[300,15],[340,16]].map(([x, y]) =>
-        <ellipse key={x} cx={x} cy={y + 8} rx="4" ry="6" fill="#F0C27B" />)}
-    </svg>
-  )
-}
 
 function Ask({ onYes }) {
   const [spot, setSpot] = useState(null)
@@ -32,14 +23,20 @@ function Ask({ onYes }) {
     do {
       left = 16 + Math.random() * (window.innerWidth - w - 32)
       top = 16 + Math.random() * (window.innerHeight - h - 32)
-    } while (left < y.right && left + w > y.left && top < y.bottom && top + h > y.top)
+    } while (left < y.right + 12 && left + w > y.left - 12 && top < y.bottom + 12 && top + h > y.top - 12)
     setSpot({ position: 'fixed', left, top })
   }
   return (
-    <main className="ask">
-      <Lights />
-      <h1>Can you be my Christmas?</h1>
-      <div>
+    <main className="ask" style={askBg ? { backgroundImage: `url(${askBg})` } : undefined}>
+      <svg className="gift" viewBox="0 0 100 100" aria-hidden="true">
+        <rect x="18" y="44" width="64" height="44" rx="4" fill="#B72238" />
+        <rect x="12" y="33" width="76" height="15" rx="4" fill="#CC2D44" />
+        <rect x="44" y="33" width="12" height="55" fill="#E6C27A" />
+        <path d="M50 33C36 10 18 18 30 29Q38 34 50 33C64 10 82 18 70 29Q62 34 50 33Z" fill="none" stroke="#E6C27A" strokeWidth="5" strokeLinejoin="round" />
+      </svg>
+      <p className="kicker">A special question for you</p>
+      <h1>Do you want to open my gift?</h1>
+      <div className="choices">
         <button ref={yes} className="yes" onClick={onYes}>Yes</button>
         <button style={spot || undefined} onClick={run}>No</button>
       </div>
@@ -62,43 +59,47 @@ function Story() {
   const [shots, setShots] = useState(null)
   const [index, setIndex] = useState(0)
   const [seen, setSeen] = useState(false)
-  const page = useRef(), gallery = useRef(), video = useRef(), shade = useRef()
-  const target = useRef(0)
+  const page = useRef(), gallery = useRef(), bg = useRef()
   const down = useRef(0)
 
-  const scroll = () => {
-    const el = page.current, vh = el.clientHeight
-    const end = gallery.current.offsetTop - vh * 0.4
-    const k = Math.min(1, Math.max(0, el.scrollTop / end))
-    target.current = k
-    shade.current.style.backgroundColor = `rgb(${NIGHT.map((c, i) => Math.round(c + (WINE[i] - c) * k))})`
+  const reveal = () => {
+    const vh = page.current.clientHeight
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-    el.querySelectorAll('p').forEach((p) => {
+    page.current.querySelectorAll('article p').forEach((p) => {
       const v = (vh * 0.95 - p.getBoundingClientRect().top) / (vh * 0.5)
       p.style.setProperty('--p', still ? 1 : Math.min(1, Math.max(0, v)))
     })
   }
 
   useEffect(() => {
-    scroll()
-    document.fonts.ready.then(() => page.current && scroll())
+    reveal()
+    document.fonts.ready.then(() => page.current && reveal())
     const list = media.length ? media : [null, null, null]
     Promise.all(list.map((n, i) => loadShot(files[n], n, i))).then(setShots)
     const io = new IntersectionObserver(([e]) => setSeen(e.intersectionRatio > 0.5), { threshold: [0, 0.5, 0.6] })
     io.observe(gallery.current)
 
-    // ease the video toward the scroll position
-    let frame
+    const images = frames.map((src) => Object.assign(new Image(), { src }))
+    let raf, drawn = ''
     const tick = () => {
-      const v = video.current
-      if (v && v.duration && !v.seeking) {
-        const diff = target.current * (v.duration - 0.05) - v.currentTime
-        if (Math.abs(diff) > 0.03) v.currentTime += diff * 0.35
-      }
-      frame = requestAnimationFrame(tick)
+      raf = requestAnimationFrame(tick)
+      const c = bg.current, el = page.current
+      if (!c || !images.length) return
+      const end = gallery.current.offsetTop - el.clientHeight * 0.4
+      const k = Math.min(1, Math.max(0, el.scrollTop / end))
+      const img = images[Math.round(k * (images.length - 1))]
+      if (!img.complete || !img.naturalWidth) return
+      const w = c.clientWidth, h = c.clientHeight
+      const key = img.src + w + 'x' + h
+      if (key === drawn) return
+      drawn = key
+      c.width = w; c.height = h
+      const s = Math.max(w / img.naturalWidth, h / img.naturalHeight)
+      c.getContext('2d').drawImage(img, (w - img.naturalWidth * s) / 2, (h - img.naturalHeight * s) / 2,
+        img.naturalWidth * s, img.naturalHeight * s)
     }
     tick()
-    return () => { io.disconnect(); cancelAnimationFrame(frame) }
+    return () => { io.disconnect(); cancelAnimationFrame(raf) }
   }, [])
 
   useEffect(() => {
@@ -111,10 +112,10 @@ function Story() {
   }
 
   return (
-    <div className={files[BG] ? 'wrap has-video' : 'wrap'}>
-      {files[BG] && <video ref={video} className="bg" src={files[BG]} muted playsInline preload="auto" />}
-      <div className="shade" ref={shade} />
-      <main className="page" ref={page} onScroll={scroll}>
+    <div className="wrap">
+      <canvas ref={bg} className="bg" />
+      <div className="shade" />
+      <main className="page" ref={page} onScroll={reveal}>
         <article>
           {paragraphs.map((text, i) => (
             <p key={i} className={i === paragraphs.length - 1 ? 'blur' : ''}
