@@ -1,3 +1,4 @@
+import Finale from './Finale.jsx'
 import { useEffect, useRef, useState } from 'react'
 import { Canvas } from '@react-three/fiber'
 import ParticlePortrait, { loadShot } from './ParticlePortrait.jsx'
@@ -55,7 +56,7 @@ const Words = ({ text }) => text.split(' ').map((word, i) => {
   )
 })
 
-function Story() {
+function Story({ onDone }) {
   const [shots, setShots] = useState(null)
   const [index, setIndex] = useState(0)
   const [seen, setSeen] = useState(false)
@@ -108,7 +109,7 @@ function Story() {
 
   const swipe = (e) => {
     const dx = e.clientX - down.current
-    if (shots && Math.abs(dx) >= 40) setIndex((i) => Math.min(shots.length - 1, Math.max(0, i + (dx < 0 ? 1 : -1))))
+    if (shots && Math.abs(dx) >= 40) { if (dx < 0 && index === shots.length - 1) onDone(); else setIndex((i) => Math.max(0, Math.min(shots.length - 1, i + (dx < 0 ? 1 : -1)))) }
   }
 
   return (
@@ -135,6 +136,8 @@ function Story() {
 }
 
 export default function App() {
-  const [yes, setYes] = useState(false)
-  return yes ? <Story /> : <Ask onYes={() => setYes(true)} />
+  const [view, setView] = useState('ask')
+  if (view === 'ask') return <Ask onYes={() => setView('story')} />
+  if (view === 'story') return <Story onDone={() => setView('finale')} />
+  return <Finale />
 }

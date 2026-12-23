@@ -22,3 +22,15 @@ mark{color:inherit;padding:0 3px;background:linear-gradient(rgba(183,34,56,.9),r
 article p.blur{opacity:var(--p,0);filter:blur(calc((1 - var(--p,0))*14px))}
 article p.blur .word{opacity:1;transform:none}
 section{height:100dvh;touch-action:pan-y;background:#0C1929}
+.finale{height:100dvh;display:flex;overflow:auto hidden;scroll-snap-type:x mandatory}
+.panel{flex:0 0 100%;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always}
+.gallery{display:flex;flex-direction:column;justify-content:center;gap:12px;overflow:hidden}
+.row{overflow:hidden;flex:none}
+.track{display:flex;width:max-content;animation:slide 30s linear infinite}
+.track.right{animation-direction:reverse}
+.track img{height:25dvh;aspect-ratio:3/4;object-fit:cover;margin-right:12px;border-radius:10px;background:#1B3045}
+@keyframes slide{to{transform:translateX(-50%)}}
+.hint{text-align:center;margin-top:10px;font-size:15px;color:#F0C27B}
+.hint span{display:inline-block;animation:nudge 1s ease-in-out infinite alternate}
+@keyframes nudge{to{transform:translateX(8px)}}
+.flowers{background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
