@@ -2,35 +2,45 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
-const N = 120000 // lower to 70000 if your phone lags
+const N = 260000 // lower to 180000 if your phone lags
 
-export async function loadShot(url) {
-  const img = new Image()
-  img.src = url
-  await img.decode()
-  const aspect = img.naturalWidth / img.naturalHeight
-  const gw = Math.floor(Math.sqrt(N * aspect))
+export function makeShot(source, sw, sh, { glow = false, fillW = 0.96, fillH = 0.88 } = {}) {
+  const gw = Math.floor(Math.sqrt(N * sw / sh))
   const gh = Math.floor(N / gw)
   const c = document.createElement('canvas')
   c.width = gw; c.height = gh
   const x = c.getContext('2d', { willReadFrequently: true })
   x.imageSmoothingQuality = 'high'
-  x.drawImage(img, 0, 0, gw, gh)
+  x.drawImage(source, 0, 0, gw, gh)
   const d = x.getImageData(0, 0, gw, gh).data
   const pos = new Float32Array(N * 2), col = new Uint8Array(N * 4)
   let n = 0
   for (let p = 0; p < gw * gh; p++) {
-    if (d[p * 4 + 3] < 100) continue
+    let r = d[p * 4], g = d[p * 4 + 1], b = d[p * 4 + 2], a = d[p * 4 + 3]
+    if (glow) {
+      // black becomes transparent for the flowers
+      const m = Math.max(r, g, b, 1)
+      a = Math.min(255, m * 2)
+      r = r * 255 / m; g = g * 255 / m; b = b * 255 / m
+    }
+    if (a < 40) continue
     pos[n * 2] = (p % gw + 0.5) / gw - 0.5
     pos[n * 2 + 1] = 0.5 - (Math.floor(p / gw) + 0.5) / gh
-    col.set(d.subarray(p * 4, p * 4 + 4), n * 4)
+    col[n * 4] = r; col[n * 4 + 1] = g; col[n * 4 + 2] = b; col[n * 4 + 3] = a
     n++
   }
   for (let i = n; i < N; i++) {
     const s = Math.floor(Math.random() * Math.max(n, 1))
     pos[i * 2] = pos[s * 2]; pos[i * 2 + 1] = pos[s * 2 + 1]
   }
-  return { gw, gh, pos, col }
+  return { gw, gh, pos, col, fillW, fillH }
+}
+
+export async function loadShot(url) {
+  const img = new Image()
+  img.src = url
+  await img.decode()
+  return { ...makeShot(img, img.naturalWidth, img.naturalHeight), url }
 }
 
 const vertex = `
@@ -44,7 +54,7 @@ void main() {
   float e = smoothstep(0.0, 1.0, clamp(uT * 1.5 - seed.x * 0.5, 0.0, 1.0));
   vec2 p = mix(aFrom * sFrom, aTo * sTo, e);
   p += (seed.yz - 0.5) * sin(e * 3.14159) * 1.6;
-  p += vec2(sin(uTime + seed.x * 40.0), cos(uTime * 0.8 + seed.y * 40.0)) * uCell * 0.12;
+  p += vec2(sin(uTime + seed.x * 40.0), cos(uTime * 0.8 + seed.y * 40.0)) * uCell * 0.06;
   vColor = mix(cFrom, cTo, e);
   gl_PointSize = uSize;
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
@@ -53,13 +63,13 @@ void main() {
 const fragment = `
 varying vec4 vColor;
 void main() {
-  float a = vColor.a * smoothstep(0.5, 0.3, length(gl_PointCoord - 0.5));
+  float a = vColor.a * smoothstep(0.64, 0.4, length(gl_PointCoord - 0.5));
   if (a < 0.02) discard;
   gl_FragColor = vec4(vColor.rgb, a);
 }`
 
 export default function ParticlePortrait({ shot, active }) {
-  const t = useRef(0)
+  const t = useRef(0), last = useRef(null)
   const { geometry, material } = useMemo(() => {
     const g = new THREE.BufferGeometry()
     const attr = (name, array, size, norm) => g.setAttribute(name, new THREE.BufferAttribute(array, size, norm))
@@ -77,7 +87,6 @@ export default function ParticlePortrait({ shot, active }) {
     return { geometry: g, material: m }
   }, [])
 
-  const last = useRef(null)
   useEffect(() => {
     const a = geometry.attributes
     if (last.current) {
@@ -95,14 +104,14 @@ export default function ParticlePortrait({ shot, active }) {
   useFrame(({ size, viewport, clock }, delta) => {
     const H = 2 * 10 * Math.tan(THREE.MathUtils.degToRad(20))
     const W = H * size.width / size.height
-    const cell = Math.min((W * 0.96) / shot.gw, (H * 0.88) / shot.gh)
+    const cell = Math.min((W * shot.fillW) / shot.gw, (H * shot.fillH) / shot.gh)
     const u = material.uniforms
     u.sTo.value.set(shot.gw * cell, shot.gh * cell)
     if (active) t.current = Math.min(1, t.current + Math.min(delta, 0.05) / 1.5)
     u.uT.value = t.current
     u.uTime.value = clock.elapsedTime
     u.uCell.value = cell
-    u.uSize.value = Math.max(1.5, (cell / H) * size.height * viewport.dpr * 1.35)
+    u.uSize.value = Math.max(1.5, (cell / H) * size.height * viewport.dpr * 1.6)
   })
 
   return <points geometry={geometry} material={material} frustumCulled={false} />

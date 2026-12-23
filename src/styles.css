@@ -21,9 +21,14 @@ article p:first-child>span:first-child .word{float:left;font:400 66px/.9 'Playfa
 mark{color:inherit;padding:0 3px;background:linear-gradient(rgba(183,34,56,.9),rgba(183,34,56,.9)) left 70%/calc(clamp(0,calc((var(--p,0)*(var(--n) + 8) - var(--i) - 3)/5),1)*100%) 72% no-repeat}
 article p.blur{opacity:var(--p,0);filter:blur(calc((1 - var(--p,0))*14px))}
 article p.blur .word{opacity:1;transform:none}
-section{position:relative;height:100dvh;touch-action:pan-y;background:#0C1929}
-.flowers{position:absolute;inset:0;background:#000;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .meter{width:min(220px,60vw);height:3px;border-radius:3px;background:#27384A;overflow:hidden}
 .meter i{display:block;height:100%;background:#F0C27B;transition:width .2s}
 .loading .gift{animation:wiggle 1.2s ease-in-out infinite;transform-origin:50% 90%}
 @keyframes wiggle{0%,60%,100%{transform:none}70%{transform:rotate(-9deg) translateY(-6px)}80%{transform:rotate(8deg) translateY(-6px)}90%{transform:rotate(-4deg)}}
+@property --g1{syntax:'<color>';inherits:false;initial-value:#3b4f72}
+@property --g2{syntax:'<color>';inherits:false;initial-value:#141a2e}
+section{position:relative;height:100dvh;touch-action:pan-y}
+.stage,.grad,.dust,.flowers{position:absolute;inset:0}
+.grad{background:radial-gradient(120% 70% at 50% 40%,var(--g1),var(--g2) 78%);transition:--g1 1.2s,--g2 1.2s}
+.dust{transition:opacity .8s}
+.flowers{display:flex;align-items:center;justify-content:center;overflow:hidden;mix-blend-mode:screen;transition:opacity .8s;pointer-events:none}

@@ -1,23 +1,17 @@
-import Loading from './Loading.jsx'
 import { useEffect, useRef, useState } from 'react'
-import { Canvas } from '@react-three/fiber'
-import ParticlePortrait, { loadShot } from './ParticlePortrait.jsx'
-import { startFlowers } from './flowers.js'
+import Loading from './Loading.jsx'
+import Gallery from './Gallery.jsx'
 import story from './story.txt?raw'
 
-const photoFiles = import.meta.glob(['./assets/*.{jpg,jpeg,png,webp}', '!./assets/ask_bg.jpg'], { eager: true, query: '?url', import: 'default' })
-const photos = Object.keys(photoFiles).sort((a, b) => a.localeCompare(b, undefined, { numeric: true })).map((k) => photoFiles[k])
+const files = import.meta.glob(['./assets/*.{jpg,jpeg,png,webp}', '!./assets/ask_bg.jpg'], { eager: true, query: '?url', import: 'default' })
+const names = Object.keys(files).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+const rows = names.filter((n) => n.includes('/row_'))
+const main = names.filter((n) => !n.includes('/row_'))
+const photos = [...main.slice(0, 1), ...rows, ...main.slice(1)].map((n) => files[n])
 const askBg = Object.values(import.meta.glob('./assets/ask_bg.jpg', { eager: true, query: '?url', import: 'default' }))[0]
 const frameFiles = import.meta.glob('./assets/frames/*.jpg', { eager: true, query: '?url', import: 'default' })
 const frames = Object.keys(frameFiles).sort().map((k) => frameFiles[k])
 const paragraphs = story.trim().split(/\n\s*\n/)
-const bgStyle = askBg ? { backgroundImage: `url(${askBg})` } : undefined
-
-const loadImage = (src) => new Promise((done) => {
-  const img = new Image()
-  img.onload = () => img.decode().catch(() => {}).then(() => done(img)); img.onerror = () => done(img)
-  img.src = src
-})
 
 const Gift = () => (
   <svg className="gift" viewBox="0 0 100 100" aria-hidden="true">
@@ -42,7 +36,7 @@ function Ask({ onYes }) {
     setSpot({ position: 'fixed', left, top })
   }
   return (
-    <main className="ask" style={bgStyle}>
+    <main className="ask" style={askBg ? { backgroundImage: `url(${askBg})` } : undefined}>
       <Gift />
       <p className="kicker">A special question for you</p>
       <h1>Do you want to open my gift?</h1>
@@ -52,12 +46,6 @@ function Ask({ onYes }) {
       </div>
     </main>
   )
-}
-
-function Flowers() {
-  const canvas = useRef()
-  useEffect(() => startFlowers(canvas.current), [])
-  return <div className="flowers"><canvas ref={canvas} /></div>
 }
 
 const Words = ({ text }) => text.split(' ').map((word, i) => {
@@ -72,11 +60,8 @@ const Words = ({ text }) => text.split(' ').map((word, i) => {
 })
 
 function Story({ images, shots }) {
-  const [index, setIndex] = useState(0)
   const [seen, setSeen] = useState(false)
   const page = useRef(), gallery = useRef(), bg = useRef()
-  const down = useRef(0)
-  const flowers = index === shots.length
 
   const reveal = () => {
     const vh = page.current.clientHeight
@@ -113,11 +98,6 @@ function Story({ images, shots }) {
     return () => { io.disconnect(); cancelAnimationFrame(raf) }
   }, [])
 
-  const swipe = (e) => {
-    const dx = e.clientX - down.current
-    if (Math.abs(dx) >= 40) setIndex((i) => Math.max(0, Math.min(shots.length, i + (dx < 0 ? 1 : -1))))
-  }
-
   return (
     <div className="wrap">
       <canvas ref={bg} className="bg" />
@@ -131,14 +111,7 @@ function Story({ images, shots }) {
             </p>
           ))}
         </article>
-        <section ref={gallery} onPointerDown={(e) => { down.current = e.clientX }} onPointerUp={swipe}>
-          {shots.length > 0 && (
-            <Canvas flat dpr={[1, 2]} frameloop={seen && !flowers ? 'always' : 'never'} camera={{ fov: 40, position: [0, 0, 10] }}>
-              <ParticlePortrait shot={shots[Math.min(index, shots.length - 1)]} active={seen} />
-            </Canvas>
-          )}
-          {flowers && seen && <Flowers />}
-        </section>
+        <section ref={gallery}><Gallery shots={shots} seen={seen} /></section>
       </main>
     </div>
   )
