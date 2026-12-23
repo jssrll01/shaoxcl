@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
-const N = 180000
+const N = 90000
 
 export function makeShot(source, sw, sh, { glow = false, fillW = 0.96, fillH = 0.88 } = {}) {
   const gw = Math.floor(Math.sqrt(N * sw / sh))
@@ -52,18 +52,18 @@ uniform float uT, uSize, uTime, uCell;
 varying vec4 vColor;
 void main() {
   float e = smoothstep(0.0, 1.0, clamp(uT * 1.5 - seed.x * 0.5, 0.0, 1.0));
-  vec2 p = mix(aFrom * sFrom, aTo * sTo, e); p += (seed.zy - 0.5) * uCell * (1.2 + step(0.985, fract(seed.x * 7.3)) * 22.0);
+  vec2 p = mix(aFrom * sFrom, aTo * sTo, e); p += (seed.zy - 0.5) * uCell * 0.9;
   p += (seed.yz - 0.5) * sin(e * 3.14159) * 1.6;
   p += vec2(sin(uTime + seed.x * 40.0), cos(uTime * 0.8 + seed.y * 40.0)) * uCell * 0.06;
-  vColor = mix(cFrom, cTo, e); vColor.rgb *= 0.78 + seed.z * 0.44;
-  gl_PointSize = uSize * (0.55 + seed.y * 0.9);
+  vColor = mix(cFrom, cTo, e); vColor.rgb *= 1.0 + seed.z * 0.25;
+  gl_PointSize = uSize * (0.7 + seed.y * 0.6);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }`
 
 const fragment = `
 varying vec4 vColor;
 void main() {
-  float a = vColor.a * smoothstep(0.64, 0.4, length(gl_PointCoord - 0.5));
+  float a = vColor.a * smoothstep(0.5, 0.36, length(gl_PointCoord - 0.5));
   if (a < 0.02) discard;
   gl_FragColor = vec4(vColor.rgb, a);
 }`
@@ -111,7 +111,7 @@ export default function ParticlePortrait({ shot, active }) {
     u.uT.value = t.current
     u.uTime.value = clock.elapsedTime
     u.uCell.value = cell
-    u.uSize.value = Math.max(1.5, (cell / H) * size.height * viewport.dpr * 1.45)
+    u.uSize.value = Math.max(1.5, (cell / H) * size.height * viewport.dpr * 1.15)
   })
 
   return <points geometry={geometry} material={material} frustumCulled={false} />
