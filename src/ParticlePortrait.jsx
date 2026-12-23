@@ -2,11 +2,24 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as THREE from 'three'
 
-const N = 90000
+const N = 60000
 
 export function makeShot(source, sw, sh, { glow = false, fillW = 0.96, fillH = 0.88 } = {}) {
-  const gw = Math.floor(Math.sqrt(N * sw / sh))
-  const gh = Math.floor(N / gw)
+  // size the grid by the visible part of the picture, so no dot is wasted on empty space
+  let cover = 1
+  if (!glow) {
+    const t = document.createElement('canvas')
+    t.width = t.height = 100
+    const tx = t.getContext('2d', { willReadFrequently: true })
+    tx.drawImage(source, 0, 0, 100, 100)
+    const td = tx.getImageData(0, 0, 100, 100).data
+    let seen = 0
+    for (let i = 3; i < td.length; i += 4) if (td[i] >= 40) seen++
+    cover = Math.max(0.7, seen / 10000)
+  }
+  const area = N * 0.98 / cover
+  const gw = Math.floor(Math.sqrt(area * sw / sh))
+  const gh = Math.floor(area / gw)
   const c = document.createElement('canvas')
   c.width = gw; c.height = gh
   const x = c.getContext('2d', { willReadFrequently: true })
@@ -15,7 +28,7 @@ export function makeShot(source, sw, sh, { glow = false, fillW = 0.96, fillH = 0
   const d = x.getImageData(0, 0, gw, gh).data
   const pos = new Float32Array(N * 2), col = new Uint8Array(N * 4)
   let n = 0
-  for (let p = 0; p < gw * gh; p++) {
+  for (let p = 0; p < gw * gh && n < N; p++) {
     let r = d[p * 4], g = d[p * 4 + 1], b = d[p * 4 + 2], a = d[p * 4 + 3]
     if (glow) {
       // black becomes transparent for the flowers
@@ -24,7 +37,8 @@ export function makeShot(source, sw, sh, { glow = false, fillW = 0.96, fillH = 0
       r = r * 255 / m; g = g * 255 / m; b = b * 255 / m
     }
     if (a < 40) continue
-    pos[n * 2] = (p % gw + 0.5) / gw - 0.5
+    // shift every other row half a step so dots nest into each other
+    pos[n * 2] = (p % gw + (Math.floor(p / gw) % 2 ? 0.75 : 0.25)) / gw - 0.5
     pos[n * 2 + 1] = 0.5 - (Math.floor(p / gw) + 0.5) / gh
     col[n * 4] = r; col[n * 4 + 1] = g; col[n * 4 + 2] = b; col[n * 4 + 3] = a
     n++
@@ -48,29 +62,29 @@ attribute vec2 aFrom, aTo;
 attribute vec4 cFrom, cTo;
 attribute vec3 seed;
 uniform vec2 sFrom, sTo;
-uniform float uT, uSize, uTime, uCell;
+uniform float uT, uSize, uTime, uCell, uScale, uShade;
 varying vec4 vColor;
 void main() {
   float e = smoothstep(0.0, 1.0, clamp(uT * 1.5 - seed.x * 0.5, 0.0, 1.0));
-  vec2 p = mix(aFrom * sFrom, aTo * sTo, e); p += (seed.zy - 0.5) * uCell * 0.9;
+  vec2 p = mix(aFrom * sFrom, aTo * sTo, e); p += (seed.zy - 0.5) * uCell * 0.3;
   p += (seed.yz - 0.5) * sin(e * 3.14159) * 1.6;
   p += vec2(sin(uTime + seed.x * 40.0), cos(uTime * 0.8 + seed.y * 40.0)) * uCell * 0.06;
-  vColor = mix(cFrom, cTo, e); vColor.rgb *= 1.0 + seed.z * 0.25;
-  gl_PointSize = uSize * (0.7 + seed.y * 0.6);
+  vColor = mix(cFrom, cTo, e); vColor.rgb *= uShade * (0.94 + seed.z * 0.2);
+  gl_PointSize = uSize * uScale * (0.85 + seed.y * 0.3);
   gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 0.0, 1.0);
 }`
 
 const fragment = `
 varying vec4 vColor;
 void main() {
-  float a = vColor.a * smoothstep(0.5, 0.36, length(gl_PointCoord - 0.5));
+  float a = vColor.a * smoothstep(0.5, 0.4, length(gl_PointCoord - 0.5));
   if (a < 0.02) discard;
   gl_FragColor = vec4(vColor.rgb, a);
 }`
 
 export default function ParticlePortrait({ shot, active }) {
   const t = useRef(0), last = useRef(null)
-  const { geometry, material } = useMemo(() => {
+  const { geometry, material, under } = useMemo(() => {
     const g = new THREE.BufferGeometry()
     const attr = (name, array, size, norm) => g.setAttribute(name, new THREE.BufferAttribute(array, size, norm))
     attr('position', new Float32Array(N * 3), 3)
@@ -82,9 +96,15 @@ export default function ParticlePortrait({ shot, active }) {
     const m = new THREE.ShaderMaterial({
       vertexShader: vertex, fragmentShader: fragment, transparent: true, depthTest: false,
       uniforms: { sFrom: { value: new THREE.Vector2(5, 7) }, sTo: { value: new THREE.Vector2(5, 7) },
-        uT: { value: 0 }, uSize: { value: 3 }, uTime: { value: 0 }, uCell: { value: 0.01 } },
+        uT: { value: 0 }, uSize: { value: 3 }, uTime: { value: 0 }, uCell: { value: 0.01 },
+        uScale: { value: 1 }, uShade: { value: 1 } },
     })
-    return { geometry: g, material: m }
+    // bigger, slightly darker dots behind the main ones fill every gap
+    const u = new THREE.ShaderMaterial({
+      vertexShader: vertex, fragmentShader: fragment, transparent: true, depthTest: false,
+      uniforms: { ...m.uniforms, uScale: { value: 1.9 }, uShade: { value: 0.66 } },
+    })
+    return { geometry: g, material: m, under: u }
   }, [])
 
   useEffect(() => {
@@ -111,8 +131,11 @@ export default function ParticlePortrait({ shot, active }) {
     u.uT.value = t.current
     u.uTime.value = clock.elapsedTime
     u.uCell.value = cell
-    u.uSize.value = Math.max(1.5, (cell / H) * size.height * viewport.dpr * 1.15)
+    u.uSize.value = Math.max(1.5, (cell / H) * size.height * viewport.dpr * 1.2)
   })
 
-  return <points geometry={geometry} material={material} frustumCulled={false} />
+  return <>
+    <points geometry={geometry} material={under} frustumCulled={false} renderOrder={0} />
+    <points geometry={geometry} material={material} frustumCulled={false} renderOrder={1} />
+  </>
 }

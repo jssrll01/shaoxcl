@@ -60,7 +60,7 @@ export default function Gallery({ shots, seen }) {
       })}
       <div className="dust" style={{ opacity: live ? 0 : 1 }}>
         {shot && (
-          <Canvas flat dpr={[1, 2]} gl={{ antialias: false }} frameloop={seen && !live ? 'always' : 'never'}
+          <Canvas flat dpr={[1, 3]} gl={{ antialias: false }} frameloop={seen && !live ? 'always' : 'never'}
             camera={{ fov: 40, position: [0, 0, 10] }}>
             <ParticlePortrait shot={shot} active={seen} />
           </Canvas>
