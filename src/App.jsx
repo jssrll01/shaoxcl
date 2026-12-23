@@ -5,9 +5,12 @@ import story from './story.txt?raw'
 
 const files = import.meta.glob('./assets/*.{jpg,jpeg,png,webp,mp4,webm,JPG,JPEG,PNG,MP4}',
   { eager: true, query: '?url', import: 'default' })
-const media = Object.keys(files).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+const BG = './assets/background_scroll_triggered.mp4'
+const media = Object.keys(files).filter((n) => n !== BG)
+  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 const silent = { current: null }
 const NIGHT = [16, 38, 52], WINE = [58, 24, 34]
+const paragraphs = story.trim().split(/\n\s*\n/)
 
 function Lights() {
   return (
@@ -44,23 +47,35 @@ function Ask({ onYes }) {
   )
 }
 
+const Words = ({ text }) => text.split(' ').map((word, i) => {
+  const [before, after] = word.split('Shao')
+  return (
+    <span key={i}>
+      <span className="word" style={{ '--i': i }}>
+        {after === undefined ? word : <>{before}<mark>Shao</mark>{after}</>}
+      </span>{' '}
+    </span>
+  )
+})
+
 function Story() {
   const [shots, setShots] = useState(null)
   const [index, setIndex] = useState(0)
   const [seen, setSeen] = useState(false)
-  const page = useRef(), gallery = useRef()
+  const page = useRef(), gallery = useRef(), video = useRef(), shade = useRef()
+  const target = useRef(0)
   const down = useRef(0)
 
   const scroll = () => {
-    const el = page.current
-    const end = gallery.current.offsetTop - el.clientHeight
+    const el = page.current, vh = el.clientHeight
+    const end = gallery.current.offsetTop - vh * 0.4
     const k = Math.min(1, Math.max(0, el.scrollTop / end))
-    el.style.backgroundColor = `rgb(${NIGHT.map((c, i) => Math.round(c + (WINE[i] - c) * k))})`
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const mid = el.scrollTop + el.clientHeight / 2
+    target.current = k
+    shade.current.style.backgroundColor = `rgb(${NIGHT.map((c, i) => Math.round(c + (WINE[i] - c) * k))})`
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
     el.querySelectorAll('p').forEach((p) => {
-      const d = p.offsetTop + p.offsetHeight / 2 - mid
-      p.style.transform = `translate3d(0, ${d * 0.09}px, 0)`
+      const v = (vh * 0.95 - p.getBoundingClientRect().top) / (vh * 0.5)
+      p.style.setProperty('--p', still ? 1 : Math.min(1, Math.max(0, v)))
     })
   }
 
@@ -71,7 +86,19 @@ function Story() {
     Promise.all(list.map((n, i) => loadShot(files[n], n, i))).then(setShots)
     const io = new IntersectionObserver(([e]) => setSeen(e.intersectionRatio > 0.5), { threshold: [0, 0.5, 0.6] })
     io.observe(gallery.current)
-    return () => io.disconnect()
+
+    // ease the video toward the scroll position
+    let frame
+    const tick = () => {
+      const v = video.current
+      if (v && v.duration && !v.seeking) {
+        const diff = target.current * (v.duration - 0.05) - v.currentTime
+        if (Math.abs(diff) > 0.03) v.currentTime += diff * 0.35
+      }
+      frame = requestAnimationFrame(tick)
+    }
+    tick()
+    return () => { io.disconnect(); cancelAnimationFrame(frame) }
   }, [])
 
   useEffect(() => {
@@ -84,18 +111,25 @@ function Story() {
   }
 
   return (
-    <main className="page" ref={page} onScroll={scroll}>
-      <article>
-        {story.trim().split(/\n\s*\n/).map((text, i) => (
-          <p key={i} className={text.includes('name was Shao') ? 'name' : text.length < 90 ? 'turn' : ''}>{text}</p>
-        ))}
-      </article>
-      <section ref={gallery} onPointerDown={(e) => { down.current = e.clientX }} onPointerUp={swipe}>
-        <Canvas flat dpr={[1, 2]} frameloop={seen ? 'always' : 'never'} camera={{ fov: 40, position: [0, 0, 10] }}>
-          {shots && <ParticlePortrait shots={shots} index={index} started={seen} audio={silent} />}
-        </Canvas>
-      </section>
-    </main>
+    <div className={files[BG] ? 'wrap has-video' : 'wrap'}>
+      {files[BG] && <video ref={video} className="bg" src={files[BG]} muted playsInline preload="auto" />}
+      <div className="shade" ref={shade} />
+      <main className="page" ref={page} onScroll={scroll}>
+        <article>
+          {paragraphs.map((text, i) => (
+            <p key={i} className={i === paragraphs.length - 1 ? 'blur' : ''}
+              style={{ '--n': text.split(' ').length }}>
+              <Words text={text} />
+            </p>
+          ))}
+        </article>
+        <section ref={gallery} onPointerDown={(e) => { down.current = e.clientX }} onPointerUp={swipe}>
+          <Canvas flat dpr={[1, 2]} frameloop={seen ? 'always' : 'never'} camera={{ fov: 40, position: [0, 0, 10] }}>
+            {shots && <ParticlePortrait shots={shots} index={index} started={seen} audio={silent} />}
+          </Canvas>
+        </section>
+      </main>
+    </div>
   )
 }
 
